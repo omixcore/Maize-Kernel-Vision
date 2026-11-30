@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maize-kernel-vision"
+version = "0.6.0"
+description = "Open-source high-throughput RGB maize kernel phenotyping, embryo EKR, colorimetry, and caliper validation suite"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "opencv-python>=4.9.0",
+    "numpy>=1.26.0",
+    "scipy>=1.12.0",
+    "pandas>=2.1.0",
+    "openpyxl>=3.1.0",
+    "matplotlib>=3.8.0",
+    "Pillow>=10.0.0",
+    "streamlit>=1.35.0",
+]
+
+[project.scripts]
+mkvision = "maize_kernel_vision.cli:main"
+mkvision-validate = "maize_kernel_vision.validation:main"
+mkvision-board = "maize_kernel_vision.calibration_board:main"
