@@ -1,6 +1,6 @@
-"""Maize Kernel Vision (V0.3) - High-throughput scatter & multi-row mutant comparison phenotyping."""
+"""Maize Kernel Vision 0.0.1: high-throughput maize kernel phenotyping."""
 
-__version__ = "0.3.0"
+__version__ = "0.0.1"
 
 from .core import (
     AnalysisConfig,

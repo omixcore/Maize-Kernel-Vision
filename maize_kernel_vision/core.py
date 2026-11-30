@@ -1,8 +1,8 @@
-"""Core CV, Embryo Sub-Structure Segmentation (EKR), Maize Shape Descriptors & ArUco Rectification (V0.2).
+"""Core CV, Embryo Sub-Structure Segmentation (EKR), Maize Shape Descriptors & ArUco Rectification (0.0.1).
 
-Upgrades over V0.1:
+Upgrades over 0.0.1:
 1. Embryo vs. Endosperm sub-structure segmentation inside each kernel -> Embryo-to-Kernel Area Ratio (EKR, %),
-   Embryo Area (mm²), Endosperm Area (mm²), Embryo Length/Width, and Embryo Offset Ratio.
+   Embryo Area (mm^2), Endosperm Area (mm^2), Embryo Length/Width, and Embryo Offset Ratio.
 2. Maize-specific asymmetric geometry: automatic Crown vs. Tip polarity alignment, Taper Ratio (wedge ratio),
    Crown Width / Tip Width (mm), and Crown Dent Index (concavity depth % at the crown cap).
 3. Full 4-corner ArUco homography perspective rectification + automatic px/mm calibration for the
@@ -29,7 +29,7 @@ from scipy import ndimage
 
 @dataclass
 class AnalysisConfig:
-    """Configuration parameters for V0.2 single-image or batch phenotyping."""
+    """Configuration parameters for 0.0.1 single-image or batch phenotyping."""
 
     px_per_mm: float = 11.5
     use_aruco_calibration: bool = False
@@ -55,7 +55,7 @@ class AnalysisConfig:
 
 @dataclass
 class KernelRecord:
-    """Full V0.2 morphometric, sub-structure (embryo/endosperm), shape, and color record."""
+    """Full 0.0.1 morphometric, sub-structure (embryo/endosperm), shape, and color record."""
 
     sample_id: str
     accession: str
@@ -83,18 +83,18 @@ class KernelRecord:
     eccentricity: float
     solidity: float
     orientation_deg: float
-    # V0.2 Maize-specific asymmetric shape traits
+    # 0.0.1 Maize-specific asymmetric shape traits
     crown_width_mm: float
     tip_width_mm: float
     taper_ratio: float
     crown_dent_index_pct: float
-    # V0.2 Embryo / Endosperm sub-structure traits (oil-related proxy)
+    # 0.0.1 Embryo / Endosperm sub-structure traits (oil-related proxy)
     embryo_area_mm2: float
     endosperm_area_mm2: float
     ekr_pct: float
     embryo_length_mm: float
     embryo_width_mm: float
-    # V0.4 RGB color traits (whole kernel + endosperm-only + hex + yellowness)
+    # 0.0.1 RGB color traits (whole kernel + endosperm-only + hex + yellowness)
     rgb_R: float
     rgb_G: float
     rgb_B: float
@@ -127,7 +127,7 @@ class KernelRecord:
 
 @dataclass
 class SampleAnalysisResult:
-    """Complete V0.2 analysis outputs for a single image."""
+    """Complete 0.0.1 analysis outputs for a single image."""
 
     image_path: str
     image_width: int
@@ -635,10 +635,10 @@ def extract_kernel_records(
         equiv_diam_mm = math.sqrt((4.0 * area_mm2) / math.pi) if area_mm2 > 0 else 0.0
         major_mm, minor_mm = major_px / scale, minor_px / scale
 
-        # V0.2 Maize asymmetric shape traits
+        # 0.0.1 Maize asymmetric shape traits
         crown_w_mm, tip_w_mm, taper_ratio, dent_idx_pct = _compute_maize_asymmetry_traits(contour, p1, p2, scale)
 
-        # V0.2 Embryo sub-structure segmentation
+        # 0.0.1 Embryo sub-structure segmentation
         if config.enable_embryo_segmentation:
             emb_area, emb_len, emb_wid, ekr_pct, emb_pts = _segment_embryo_substructure(
                 image_bgr, inst_mask, (bx, by, bw, bh), scale
@@ -791,7 +791,7 @@ def summarize_kernels(kernels: List[KernelRecord], valid_only: bool = True) -> p
 
 
 def render_qc_overlays(image_bgr: np.ndarray, result: SampleAnalysisResult, out_dir: str | Path) -> Dict[str, str]:
-    """Save V0.2 QC overlays including the new Embryo vs. Endosperm EKR visualization."""
+    """Save 0.0.1 QC overlays including the new Embryo vs. Endosperm EKR visualization."""
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
     stem = Path(result.image_path).stem
@@ -799,7 +799,7 @@ def render_qc_overlays(image_bgr: np.ndarray, result: SampleAnalysisResult, out_
     p_mask = str(out_path / f"{stem}_01_mask.png")
     cv2.imwrite(p_mask, result.mask_binary)
 
-    # 2. Numbered + Embryo EKR Overlay (V0.2 Flagship Visual)
+    # 2. Numbered + Embryo EKR Overlay (0.0.1 Flagship Visual)
     img_emb = image_bgr.copy()
     overlay_fill = image_bgr.copy()
     for k in result.kernels:
@@ -844,7 +844,7 @@ def render_qc_overlays(image_bgr: np.ndarray, result: SampleAnalysisResult, out_
 
 
 def render_v02_showcase_plot(result: SampleAnalysisResult, out_png: str | Path) -> str:
-    """Generate a 2x2 V0.2 flagship trait plot (EKR%, Taper Ratio, Dent Index, EKR vs Area)."""
+    """Generate a 2x2 0.0.1 flagship trait plot (EKR%, Taper Ratio, Dent Index, EKR vs Area)."""
     valid = [k for k in result.kernels if k.status == "valid"]
     df = pd.DataFrame([k.to_flat_dict() for k in valid]) if valid else pd.DataFrame(columns=TRAIT_COLUMNS)
 
@@ -862,7 +862,7 @@ def render_v02_showcase_plot(result: SampleAnalysisResult, out_png: str | Path) 
             ax.hist(vals, bins=min(12, max(6, len(vals) // 3)), color=color, alpha=0.82, edgecolor="#ffffff")
             mv = float(np.mean(vals))
             sv = float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
-            ax.axvline(mv, color="#0f172a", linestyle="--", linewidth=1.4, label=f"Mean = {mv:.2f} ± {sv:.2f}")
+            ax.axvline(mv, color="#0f172a", linestyle="--", linewidth=1.4, label=f"Mean = {mv:.2f} +/- {sv:.2f}")
             ax.legend(frameon=False, fontsize=8.5)
         ax.set_title(title, fontsize=10.5, fontweight="bold", color="#0f172a")
         ax.set_ylabel("Kernel Count", fontsize=9)
@@ -877,14 +877,14 @@ def render_v02_showcase_plot(result: SampleAnalysisResult, out_png: str | Path) 
         cbar = fig.colorbar(sc, ax=ax4, pad=0.02)
         cbar.set_label("EKR (%)", fontsize=8.5)
     ax4.set_title("Embryo Area vs. Kernel 2D Area", fontsize=10.5, fontweight="bold", color="#0f172a")
-    ax4.set_xlabel("Total Kernel Area (mm²)", fontsize=9)
-    ax4.set_ylabel("Embryo Area (mm²)", fontsize=9)
+    ax4.set_xlabel("Total Kernel Area (mm^2)", fontsize=9)
+    ax4.set_ylabel("Embryo Area (mm^2)", fontsize=9)
     ax4.spines["top"].set_visible(False)
     ax4.spines["right"].set_visible(False)
     ax4.grid(linestyle=":", alpha=0.4)
 
     fig.suptitle(
-        f"Maize Kernel Vision V0.2 — Sub-Structure & Asymmetric Shape Traits ({result.config.sample_id}, n={len(valid)})",
+        f"Maize Kernel Vision 0.0.1 - Sub-Structure & Asymmetric Shape Traits ({result.config.sample_id}, n={len(valid)})",
         fontsize=12,
         fontweight="bold",
         color="#0f172a",

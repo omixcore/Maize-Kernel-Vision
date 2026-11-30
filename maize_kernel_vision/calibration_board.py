@@ -1,6 +1,6 @@
 """Printable A4 Dual-Calibration Board (4x ArUco + 8-Patch Color Strip + mm Ruler).
 
-Generates a 300 DPI print-ready A4 PDF and PNG calibration mat for Maize Kernel Vision V0.2.
+Generates a 300 DPI print-ready A4 PDF and PNG calibration mat for Maize Kernel Vision 0.0.1.
 - 4 corner ArUco markers (DICT_4X4_50, IDs 0,1,2,3; 24 mm x 24 mm) enable automatic
   perspective homography rectification and sub-millimeter px/mm calibration.
 - 8-patch color reference strip enables cross-batch CIE-Lab color normalization.
@@ -115,7 +115,7 @@ def generate_calibration_board(
         draw.text((mx, my + marker_px + int(1.0 * mm_to_px)), f"ID:{mid} (24mm)", fill=(30, 41, 59), font=font_sm)
 
     # Top header text
-    header = "MAIZE KERNEL VISION V0.2 — A4 DUAL CALIBRATION BOARD (Print at 100% / Actual Size)"
+    header = "MAIZE KERNEL VISION 0.0.1 - A4 DUAL CALIBRATION BOARD (Print at 100% / Actual Size)"
     draw.text((int(tray_x0_mm * mm_to_px), int((margin + 1.5) * mm_to_px)), header, fill=(15, 23, 42), font=font_title)
 
     # Bottom 8-Patch Color Calibration Strip

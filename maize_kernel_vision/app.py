@@ -1,4 +1,4 @@
-"""Maize Kernel Vision V0.1 - 5-Page Streamlit Interactive Scientific GUI.
+"""Maize Kernel Vision 0.0.1 - 5-Page Streamlit Interactive Scientific GUI.
 
 Run locally with:
     streamlit run maize_kernel_vision/app.py
@@ -24,15 +24,16 @@ from maize_kernel_vision.core import (
     render_qc_overlays,
     summarize_kernels,
 )
+from maize_kernel_vision.validation import run_validation_suite
 
 st.set_page_config(
-    page_title="Maize Kernel Vision V0.1",
-    page_icon="🌽",
+    page_title="Maize Kernel Vision 0.0.1",
+    page_icon="Maize",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-st.title("Maize Kernel Vision V0.1")
+st.title("Maize Kernel Vision 0.0.1")
 st.caption("High-throughput maize kernel RGB image phenotyping, morphometric analysis & GWAS export")
 
 # Session state
@@ -196,12 +197,12 @@ elif page == "5. Export Results":
         )
 
 
-# Step 4: Built-in Manual Caliper Validation & Bland-Altman Tab (V0.6)
+# Step 4: Built-in Manual Caliper Validation & Bland-Altman Tab (0.0.1)
 st.markdown("---")
-st.subheader("🧪 游标卡尺人工验证 & Bland–Altman / ICC(2,1) 自动评估（论文 Figure 3）")
+st.subheader(" Manual Caliper Validation & Bland-Altman / ICC(2,1) Evaluation (Figure 3)")
 vc1, vc2 = st.columns([1, 2])
 with vc1:
-    val_upload = st.file_uploader("上传配对验证表（含 manual_* 与 auto_* 列，.xlsx / .csv）", type=["xlsx", "csv"], key="val_up")
+    val_upload = st.file_uploader("Upload paired validation table (manual_* & auto_* columns, .xlsx / .csv)", type=["xlsx", "csv"], key="val_up")
 with vc2:
     if val_upload is not None:
         v_df = pd.read_excel(val_upload) if val_upload.name.lower().endswith(".xlsx") else pd.read_csv(val_upload)
@@ -211,9 +212,9 @@ with vc2:
             st.dataframe(mdf, use_container_width=True)
             st.image(v_png, use_container_width=True)
             dl1, dl2 = st.columns(2)
-            dl1.download_button("下载 300 DPI 验证图 (.png)", data=Path(v_png).read_bytes(), file_name="Figure3_Validation_BlandAltman.png", mime="image/png")
-            dl2.download_button("下载矢量图 (.svg)", data=Path(v_svg).read_bytes(), file_name="Figure3_Validation_BlandAltman.svg", mime="image/svg+xml")
+            dl1.download_button("Download 300 DPI Validation Figure (.png)", data=Path(v_png).read_bytes(), file_name="Figure3_Validation_BlandAltman.png", mime="image/png")
+            dl2.download_button("Download Vector Figure (.svg)", data=Path(v_svg).read_bytes(), file_name="Figure3_Validation_BlandAltman.svg", mime="image/svg+xml")
         except Exception as exc:
-            st.error(f"验证表解析失败：{exc}")
+            st.error(f"Failed to parse validation table: {exc}")
     else:
-        st.info("支持直接上传填写好 3 次游标卡尺重复测量值的 Excel 模板（可用 `python -m maize_kernel_vision.validation --create-template` 一键生成）。")
+        st.info("Upload a completed triplicate digital caliper Excel/CSV template (generate one via `python -m maize_kernel_vision.validation --create-template`).")

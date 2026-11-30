@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maize-kernel-vision"
-version = "0.6.0"
+version = "0.0.1"
 description = "Open-source high-throughput RGB maize kernel phenotyping, embryo EKR, colorimetry, and caliper validation suite"
 readme = "README.md"
 license = {text = "MIT"}

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 title: "Maize Kernel Vision: Open-Source RGB Phenotyping Suite for Sub-Structure, Colorimetric, and Asymmetric Morphometric Analysis of Maize Kernels"
 message: "If you use this software in your research, please cite it as below."
 type: software
-version: 0.6.0
+version: 0.0.1
 license: MIT
 keywords:
   - maize
