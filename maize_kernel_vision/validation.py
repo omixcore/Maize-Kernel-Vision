@@ -1,8 +1,8 @@
-"""Manual Caliper Validation & Bland-Altman / ICC(2,1) Evaluation Module for Maize Kernel Vision 0.0.1.
+"""Manual Caliper Validation & Bland-Altman / ICC(2,1) Evaluation Module for Maize Kernel Vision v0.0.1.
 
 Computes publication-standard agreement metrics between automated software measurements and
 manual digital-caliper (or manual contour) ground truth:
-- Linear R^2, Identity R^2, Pearson r
+- Linear R², Identity R², Pearson r
 - MAE, RMSE, MAPE (%)
 - Bland-Altman Mean Bias, SD of Differences, 95% Limits of Agreement (LoA), proportional bias p-value
 - ICC(2,1) (two-way random-effects, single-measure, absolute agreement) + Lin's CCC
@@ -165,7 +165,7 @@ def run_validation_suite(
     specs = trait_specs or [
         ("Kernel Length", "manual_length_mm", "auto_length_mm", "mm"),
         ("Kernel Width", "manual_width_mm", "auto_width_mm", "mm"),
-        ("2D Projected Area", "manual_area_mm2", "auto_area_mm2", "mm^2"),
+        ("2D Projected Area", "manual_area_mm2", "auto_area_mm2", "mm²"),
     ]
     valid_specs, metrics_rows, data_cache = [], [], []
 
@@ -244,15 +244,15 @@ def run_validation_suite(
 
         span = max(abs(u_loa), abs(l_loa), float(np.max(np.abs(diff)))) * 1.45
         ax_bot.set_ylim(-span, span)
-        ax_bot.set_title(f"Bland-Altman: {name}", fontsize=10, fontweight="bold", color="#0f172a")
+        ax_bot.set_title(f"Bland–Altman: {name}", fontsize=10, fontweight="bold", color="#0f172a")
         ax_bot.set_xlabel(f"Mean of Manual & Auto ({unit})", fontsize=9)
-        ax_bot.set_ylabel(f"Auto - Manual ({unit})", fontsize=9)
+        ax_bot.set_ylabel(f"Auto − Manual ({unit})", fontsize=9)
         ax_bot.legend(loc="upper right", fontsize=7.8, frameon=True, facecolor="#ffffff", edgecolor="#e2e8f0")
         ax_bot.spines["top"].set_visible(False)
         ax_bot.spines["right"].set_visible(False)
         ax_bot.grid(linestyle=":", alpha=0.45)
 
-    suptitle = "Maize Kernel Vision - Manual Caliper Validation & Bland-Altman Agreement"
+    suptitle = "Maize Kernel Vision — Manual Caliper Validation & Bland–Altman Agreement"
     if title_suffix:
         suptitle += f" ({title_suffix})"
     fig.suptitle(suptitle, fontsize=12, fontweight="bold", color="#0f172a")
@@ -274,7 +274,7 @@ def run_validation_suite(
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Maize Kernel Vision 0.0.1 - Manual Caliper Validation CLI")
+    p = argparse.ArgumentParser(description="Maize Kernel Vision v0.0.1 — Manual Caliper Validation CLI")
     p.add_argument("--paired", help="Paired CSV/XLSX containing manual_* and auto_* columns")
     p.add_argument("--auto", help="Software output CSV/XLSX (merged with --manual on kernel_id)")
     p.add_argument("--manual", help="Manual caliper CSV/XLSX (merged with --auto on kernel_id)")

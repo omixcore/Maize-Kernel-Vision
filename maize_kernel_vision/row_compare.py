@@ -1,4 +1,4 @@
-"""Row-Compare Mode & Automatic Scene Purification for Maize Kernel Vision 0.0.1.
+"""Row-Compare Mode & Automatic Scene Purification for Maize Kernel Vision v0.0.1.
 
 Designed for standard maize breeding / mutant comparison photographs (e.g., WT vs. mutant
 arranged in horizontal rows on dark cloth alongside a ruler and paper sample tags):
@@ -168,7 +168,7 @@ def analyze_row_comparison(
     seed_mask = cv2.dilate(local_max.astype(np.uint8) * 255, np.ones((5, 5), np.uint8), iterations=1)
 
     num_cc, cc_labels, cc_stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
-    min_area = max(500, int(round((eff_px_per_mm ** 2) * 18.0)))  # >= 18 mm^2
+    min_area = max(500, int(round((eff_px_per_mm ** 2) * 18.0)))  # >= 18 mm²
     label_map = np.zeros(binary.shape, dtype=np.int32)
     next_id = 1
     for cid in range(1, num_cc):

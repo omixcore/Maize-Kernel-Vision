@@ -1,4 +1,4 @@
-"""Command-line batch runner for Maize Kernel Vision 0.0.1 (RGB Color + Morphology + Annotated Graphics)."""
+"""Command-line batch runner for Maize Kernel Vision v0.0.1 (RGB Color + Morphology + Annotated Graphics)."""
 
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ def render_batch_rgb_showcase(all_kernels: List[KernelRecord], out_png: str | Pa
     ax2.bar(x + w, b_means, width=w, label="B (Blue)", color="#2563eb", alpha=0.85)
     ax2.set_xticks(x)
     ax2.set_xticklabels(groups, fontsize=9, fontweight="bold")
-    ax2.set_ylabel("Mean Channel Intensity (0-255)", fontsize=9)
+    ax2.set_ylabel("Mean Channel Intensity (0–255)", fontsize=9)
     ax2.set_ylim(0, 265)
     ax2.set_title("Mean Kernel R / G / B Intensity by Group", fontsize=10.5, fontweight="bold", color="#0f172a")
     ax2.legend(frameon=False, fontsize=8.5, ncol=3, loc="upper right")
@@ -103,15 +103,15 @@ def render_batch_rgb_showcase(all_kernels: List[KernelRecord], out_png: str | Pa
     ax4 = axes[1, 1]
     real_colors = [(r / 255.0, g / 255.0, b / 255.0) for r, g, b in zip(df["rgb_R"], df["rgb_G"], df["rgb_B"])]
     ax4.scatter(df["rgb_R"], df["rgb_B"], c=real_colors, s=55, edgecolors="#0f172a", linewidths=0.6)
-    ax4.set_xlabel("Red Channel (R, 0-255)", fontsize=9)
-    ax4.set_ylabel("Blue Channel (B, 0-255)", fontsize=9)
+    ax4.set_xlabel("Red Channel (R, 0–255)", fontsize=9)
+    ax4.set_ylabel("Blue Channel (B, 0–255)", fontsize=9)
     ax4.set_title("Single-Kernel RGB Color Space (True Swatch Fill)", fontsize=10.5, fontweight="bold", color="#0f172a")
     ax4.spines["top"].set_visible(False)
     ax4.spines["right"].set_visible(False)
     ax4.grid(linestyle=":", alpha=0.4)
 
     fig.suptitle(
-        f"Maize Kernel Vision 0.0.1 - Batch RGB Color Phenotypes (Total n={len(df)} kernels)",
+        f"Maize Kernel Vision v0.0.1 — Batch RGB Color Phenotypes (Total n={len(df)} kernels)",
         fontsize=12,
         fontweight="bold",
         color="#0f172a",
@@ -174,11 +174,11 @@ def render_row_annotated_zoom(image_bgr: np.ndarray, kernels: List[KernelRecord]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Maize Kernel Vision 0.0.1 Batch CLI (RGB + Morphology + Annotated Graphics)")
+    p = argparse.ArgumentParser(description="Maize Kernel Vision v0.0.1 Batch CLI (RGB + Morphology + Annotated Graphics)")
     p.add_argument("--input", required=True, help="Single image file or folder of images for batch processing")
     p.add_argument("--output", required=True, help="Output directory")
     p.add_argument("--mode", default="scatter", choices=["scatter", "row_compare"], help="Batch analysis mode")
-    p.add_argument("--row-labels", default="B73,krp5-1", help="Comma-separated labels for row_compare mode")
+    p.add_argument("--row-labels", default="B73,Mutant", help="Comma-separated labels for row_compare mode")
     p.add_argument("--px-per-mm", type=float, default=11.5, help="Calibration scale (px/mm)")
     p.add_argument("--aruco", action="store_true", help="Enable 4-corner ArUco homography rectification")
     p.add_argument("--method", default="lab_delta_e", choices=["lab_delta_e", "otsu_gray", "hsv_saturation"])
@@ -251,7 +251,7 @@ def main() -> None:
                 pd.concat(batch_stats, ignore_index=True).to_excel(w, sheet_name="Row_Stats_Comparison", index=False)
 
     render_batch_rgb_showcase(all_kernels, plot_dir / "batch_rgb_color_phenotypes.png")
-    print(f"[OK] 0.0.1 Batch processed {len(images)} image(s), {len(all_kernels)} total kernels -> {out_dir.resolve()}")
+    print(f"[OK] v0.0.1 Batch processed {len(images)} image(s), {len(all_kernels)} total kernels -> {out_dir.resolve()}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Maize Kernel Vision 0.0.1 - 5-Page Streamlit Interactive Scientific GUI.
+"""Maize Kernel Vision v0.0.1 - 5-Page Streamlit Interactive Scientific GUI.
 
 Run locally with:
     streamlit run maize_kernel_vision/app.py
@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from maize_kernel_vision.validation import run_validation_suite
 from maize_kernel_vision.core import (
     AnalysisConfig,
     analyze_image,
@@ -24,16 +25,15 @@ from maize_kernel_vision.core import (
     render_qc_overlays,
     summarize_kernels,
 )
-from maize_kernel_vision.validation import run_validation_suite
 
 st.set_page_config(
-    page_title="Maize Kernel Vision 0.0.1",
-    page_icon="Maize",
+    page_title="Maize Kernel Vision v0.0.1",
+    page_icon="🌽",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-st.title("Maize Kernel Vision 0.0.1")
+st.title("Maize Kernel Vision v0.0.1")
 st.caption("High-throughput maize kernel RGB image phenotyping, morphometric analysis & GWAS export")
 
 # Session state
@@ -124,11 +124,10 @@ elif page == "2. Calibration & Processing":
 
             overlay_dir = Path(tempfile.mkdtemp(prefix="mkv_ov_"))
             overlays = render_qc_overlays(cv2.imread(res.image_path), res, overlay_dir)
-            tab1, tab2, tab3, tab4 = st.tabs(["Numbered IDs", "Feret Length/Width", "Binary Mask", "Anomaly QC"])
-            tab1.image(overlays["numbered"], use_container_width=True)
+            tab1, tab2, tab3 = st.tabs(["Numbered IDs & Embryo EKR", "Feret Length/Width", "Binary Mask"])
+            tab1.image(overlays.get("embryo_ekr", overlays.get("numbered")), use_container_width=True)
             tab2.image(overlays["measurements"], use_container_width=True)
             tab3.image(overlays["mask"], use_container_width=True)
-            tab4.image(overlays["anomalies"], use_container_width=True)
 
 # Page 3: Kernel Measurement & Manual QC
 elif page == "3. Kernel Measurement & QC":
@@ -197,9 +196,9 @@ elif page == "5. Export Results":
         )
 
 
-# Step 4: Built-in Manual Caliper Validation & Bland-Altman Tab (0.0.1)
+# Step 4: Built-in Manual Caliper Validation & Bland-Altman Tab (v0.0.1)
 st.markdown("---")
-st.subheader(" Manual Caliper Validation & Bland-Altman / ICC(2,1) Evaluation (Figure 3)")
+st.subheader("🧪 Manual Caliper Validation & Bland-Altman / ICC(2,1) Evaluation (Figure 3)")
 vc1, vc2 = st.columns([1, 2])
 with vc1:
     val_upload = st.file_uploader("Upload paired validation table (manual_* & auto_* columns, .xlsx / .csv)", type=["xlsx", "csv"], key="val_up")

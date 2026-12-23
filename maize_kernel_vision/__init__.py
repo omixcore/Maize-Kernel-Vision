@@ -1,4 +1,4 @@
-"""Maize Kernel Vision 0.0.1: high-throughput maize kernel phenotyping."""
+"""Maize Kernel Vision (v0.0.1) - High-throughput scatter & multi-row mutant comparison phenotyping."""
 
 __version__ = "0.0.1"
 

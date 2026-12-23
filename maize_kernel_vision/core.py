@@ -1,8 +1,8 @@
-"""Core CV, Embryo Sub-Structure Segmentation (EKR), Maize Shape Descriptors & ArUco Rectification (0.0.1).
+"""Core CV, Embryo Sub-Structure Segmentation (EKR), Maize Shape Descriptors & ArUco Rectification (v0.0.1).
 
-Upgrades over 0.0.1:
+Key capabilities:
 1. Embryo vs. Endosperm sub-structure segmentation inside each kernel -> Embryo-to-Kernel Area Ratio (EKR, %),
-   Embryo Area (mm^2), Endosperm Area (mm^2), Embryo Length/Width, and Embryo Offset Ratio.
+   Embryo Area (mm²), Endosperm Area (mm²), Embryo Length/Width, and Embryo Offset Ratio.
 2. Maize-specific asymmetric geometry: automatic Crown vs. Tip polarity alignment, Taper Ratio (wedge ratio),
    Crown Width / Tip Width (mm), and Crown Dent Index (concavity depth % at the crown cap).
 3. Full 4-corner ArUco homography perspective rectification + automatic px/mm calibration for the
@@ -29,7 +29,7 @@ from scipy import ndimage
 
 @dataclass
 class AnalysisConfig:
-    """Configuration parameters for 0.0.1 single-image or batch phenotyping."""
+    """Configuration parameters for v0.0.1 single-image or batch phenotyping."""
 
     px_per_mm: float = 11.5
     use_aruco_calibration: bool = False
@@ -55,7 +55,7 @@ class AnalysisConfig:
 
 @dataclass
 class KernelRecord:
-    """Full 0.0.1 morphometric, sub-structure (embryo/endosperm), shape, and color record."""
+    """Full v0.0.1 morphometric, sub-structure (embryo/endosperm), shape, and color record."""
 
     sample_id: str
     accession: str
@@ -83,18 +83,18 @@ class KernelRecord:
     eccentricity: float
     solidity: float
     orientation_deg: float
-    # 0.0.1 Maize-specific asymmetric shape traits
+    # v0.0.1 Maize-specific asymmetric shape traits
     crown_width_mm: float
     tip_width_mm: float
     taper_ratio: float
     crown_dent_index_pct: float
-    # 0.0.1 Embryo / Endosperm sub-structure traits (oil-related proxy)
+    # v0.0.1 Embryo / Endosperm sub-structure traits (oil-related proxy)
     embryo_area_mm2: float
     endosperm_area_mm2: float
     ekr_pct: float
     embryo_length_mm: float
     embryo_width_mm: float
-    # 0.0.1 RGB color traits (whole kernel + endosperm-only + hex + yellowness)
+    # v0.0.1 RGB color traits (whole kernel + endosperm-only + hex + yellowness)
     rgb_R: float
     rgb_G: float
     rgb_B: float
@@ -127,7 +127,7 @@ class KernelRecord:
 
 @dataclass
 class SampleAnalysisResult:
-    """Complete 0.0.1 analysis outputs for a single image."""
+    """Complete v0.0.1 analysis outputs for a single image."""
 
     image_path: str
     image_width: int
@@ -481,104 +481,195 @@ def _compute_maize_asymmetry_traits(
     return crown_mm, tip_mm, taper_ratio, dent_index_pct
 
 
+def _smooth_closed_contour_fourier(
+    pts: np.ndarray,
+    n_harmonics: int = 1,
+    n_out: int = 64,
+) -> np.ndarray:
+    """Smooth a closed 2D contour using low-order elliptic Fourier descriptors."""
+    pts = np.asarray(pts, dtype=np.float64)
+    if len(pts) < 8:
+        return pts
+    closed = np.vstack([pts, pts[0]])
+    seg = np.sqrt(np.sum(np.diff(closed, axis=0) ** 2, axis=1))
+    s = np.concatenate([[0.0], np.cumsum(seg)])
+    if s[-1] < 1e-6:
+        return pts
+    s_uni = np.linspace(0.0, s[-1], n_out, endpoint=False)
+    x_uni = np.interp(s_uni, s, closed[:, 0])
+    y_uni = np.interp(s_uni, s, closed[:, 1])
+    z = x_uni + 1j * y_uni
+    Z = np.fft.fft(z)
+    Z_filt = np.zeros_like(Z)
+    k = min(n_harmonics, n_out // 2 - 1)
+    Z_filt[0] = Z[0]
+    Z_filt[1 : k + 1] = Z[1 : k + 1]
+    Z_filt[-k:] = Z[-k:]
+    z_sm = np.fft.ifft(Z_filt)
+    return np.column_stack([z_sm.real, z_sm.imag])
+
+
 def _segment_embryo_substructure(
     image_bgr: np.ndarray,
     inst_mask: np.ndarray,
     bbox: Tuple[int, int, int, int],
     scale: float,
+    tray_L_ref: Optional[float] = None,
 ) -> Tuple[float, float, float, float, List[List[int]]]:
-    """Segment the pale oval Embryo (germ) inside a single kernel mask.
+    """Segment the pale visible embryo (scutellum) inside a single kernel mask.
 
-    Uses per-kernel normalized Lab/HSV pale-chroma scoring:
-        embryo_score = z(L*) - 1.35 * z(b*) - 0.85 * z(S)
+    Uses a specular-free chromaticity field (R - B, invariant to neutral white
+    glare under the dichromatic reflection model) normalized per kernel, coupled
+    with mild tray-relative luminance-exposure compensation (L_p75) and a 2-pass
+    periodic Polar Dynamic Programming (PolarDP) contour solver that snaps
+    directly onto the outward radial d(R - B)/dr gradient ridge, followed by
+    5th-order elliptic Fourier boundary smoothing.
+
     Returns: (embryo_area_mm2, embryo_length_mm, embryo_width_mm, ekr_pct, embryo_contour_xy).
     """
-    bx, by, bw, bh = bbox
-    roi_bgr = image_bgr[by : by + bh, bx : bx + bw]
-    roi_mask = inst_mask[by : by + bh, bx : bx + bw] > 0
+    h_img, w_img = image_bgr.shape[:2]
+    pad = 4
+    bx0, by0, bw0, bh0 = bbox
+    bx = max(0, bx0 - pad)
+    by = max(0, by0 - pad)
+    bx1 = min(w_img, bx0 + bw0 + pad)
+    by1 = min(h_img, by0 + bh0 + pad)
+    bw, bh = bx1 - bx, by1 - by
+    roi_bgr = image_bgr[by:by1, bx:bx1]
+    roi_mask = inst_mask[by:by1, bx:bx1] > 0
     kernel_area_px = float(np.sum(roi_mask))
     if kernel_area_px < 400:
         return 0.0, 0.0, 0.0, 0.0, []
 
-    # Erode slightly to ignore outer pericarp rim / edge reflection
-    erode_r = max(3, int(round(min(bw, bh) * 0.07)))
+    # 1. Gentle rim erosion (2.5% of min dim) solely for quantile & seed estimation
+    erode_r = max(1, int(round(min(bw, bh) * 0.025)))
     k_er = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (erode_r * 2 + 1, erode_r * 2 + 1))
     interior = cv2.erode(roi_mask.astype(np.uint8) * 255, k_er) > 0
-    if np.sum(interior) < 150:
+    if int(np.sum(interior)) < 150:
         interior = roi_mask
 
-    roi_blur = cv2.GaussianBlur(roi_bgr, (5, 5), 0)
-    lab = cv2.cvtColor(roi_blur, cv2.COLOR_BGR2LAB).astype(np.float32)
-    hsv = cv2.cvtColor(roi_blur, cv2.COLOR_BGR2HSV).astype(np.float32)
-
-    L_vals = lab[:, :, 0][interior]
-    b_vals = lab[:, :, 2][interior]
-    S_vals = hsv[:, :, 1][interior]
-
-    def zscore(arr: np.ndarray, vals: np.ndarray) -> np.ndarray:
-        sd = float(np.std(vals))
-        return (arr - float(np.mean(vals))) / (sd if sd > 1e-4 else 1.0)
-
-    # Embryo is brighter (higher L*) and noticeably paler/less yellow-saturated (lower b* and lower S)
-    score = (
-        0.95 * zscore(lab[:, :, 0], L_vals)
-        - 1.35 * zscore(lab[:, :, 2], b_vals)
-        - 0.85 * zscore(hsv[:, :, 1], S_vals)
-    )
-    score_vals = score[interior]
-    # Adaptive threshold: Otsu on rescaled interior score, bounded to avoid noise or full-kernel flooding
-    s_min, s_max = float(np.percentile(score_vals, 2)), float(np.percentile(score_vals, 98))
-    if s_max - s_min < 0.5:
+    # 2. Specular-free yellow chromaticity field (R - B) + quantile normalization
+    blur = cv2.GaussianBlur(roi_bgr, (5, 5), 0).astype(np.float32)
+    B, G, R = blur[:, :, 0], blur[:, :, 1], blur[:, :, 2]
+    gray = 0.299 * R + 0.587 * G + 0.114 * B
+    sig = R - B
+    sig_int = sig[interior]
+    lo, hi = float(np.percentile(sig_int, 8)), float(np.percentile(sig_int, 88))
+    if hi - lo < 5.0:
         return 0.0, 0.0, 0.0, 0.0, []
+    E_field = (sig - lo) / (hi - lo)
 
-    score_u8 = np.clip((score - s_min) / (s_max - s_min) * 255.0, 0, 255).astype(np.uint8)
-    otsu_t, _ = cv2.threshold(score_u8[interior], 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    # Require embryo region to be meaningfully above median pale score
-    thresh = max(int(otsu_t), int(np.percentile(score_u8[interior], 62)))
-    emb_bin = ((score_u8 >= thresh) & interior).astype(np.uint8) * 255
-
-    k_clean = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    emb_bin = cv2.morphologyEx(emb_bin, cv2.MORPH_OPEN, k_clean, iterations=1)
-    emb_bin = cv2.morphologyEx(emb_bin, cv2.MORPH_CLOSE, k_clean, iterations=2)
-    emb_bin = (ndimage.binary_fill_holes(emb_bin > 0).astype(np.uint8)) * 255
-
-    # Pick the largest compact component as the embryo
-    num_c, c_lbl, c_stats, _ = cv2.connectedComponentsWithStats(emb_bin, connectivity=8)
-    best_cid, best_area = -1, 0
-    for cid in range(1, num_c):
-        a = int(c_stats[cid, cv2.CC_STAT_AREA])
-        ratio = a / kernel_area_px
-        if 0.06 <= ratio <= 0.52 and a > best_area:
-            best_area = a
-            best_cid = cid
-
-    if best_cid < 0:
+    # 3. Initial embryo centroid from the largest purest-pale connected component
+    t_seed = float(np.percentile(E_field[interior], 18))
+    seed_m = ((E_field <= t_seed) & interior).astype(np.uint8) * 255
+    num_c, c_lbl, c_stats, _ = cv2.connectedComponentsWithStats(seed_m, connectivity=8)
+    if num_c <= 1:
         return 0.0, 0.0, 0.0, 0.0, []
+    best_cid = 1 + int(np.argmax(c_stats[1:, cv2.CC_STAT_AREA]))
+    sy, sx = np.where(c_lbl == best_cid)
+    cy, cx = float(np.mean(sy)), float(np.mean(sx))
 
-    emb_mask = (c_lbl == best_cid).astype(np.uint8) * 255
-    contours, _ = cv2.findContours(emb_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-    if not contours:
+    # 4. Tray-relative luminance exposure compensation for sRGB white-compression
+    L_p75 = float(np.percentile(gray[interior], 75))
+    L_ref = float(tray_L_ref) if tray_L_ref is not None else 204.71
+    alpha_base = 0.24
+    L_gain = 0.16
+    eff_alpha = float(np.clip(alpha_base - L_gain * (L_p75 - L_ref) / 20.0, 0.05, 0.45))
+
+    # 5. Two-pass periodic Polar Dynamic Programming contour solver
+    n_theta, n_r = 72, 64
+    w_grad = 0.25
+    lam_smooth = 2.0
+    thetas = np.linspace(0.0, 2.0 * np.pi, n_theta, endpoint=False)
+    cos_t, sin_t = np.cos(thetas), np.sin(thetas)
+    max_possible = float(np.hypot(bw, bh))
+    r_probe = np.linspace(0.0, max_possible, int(max_possible) + 2)
+    u_grid = np.linspace(0.15, 0.98, n_r)
+    r_weight = u_grid[None, :]
+    r_w_sum = float(np.sum(u_grid))
+    idx_r = np.arange(n_r)
+    dr_mat = (idx_r[:, None] - idx_r[None, :]) / float(n_r)
+    smooth_cost = lam_smooth * (dr_mat * dr_mat)
+
+    sm_pts = None
+    sm_mask = np.zeros((bh, bw), dtype=np.uint8)
+    roi_mask_u8 = roi_mask.astype(np.uint8) * 255
+    for _ in range(2):
+        r_max_arr = np.zeros(n_theta, dtype=np.float32)
+        for ti in range(n_theta):
+            xs = np.round(cx + r_probe * cos_t[ti]).astype(int)
+            ys = np.round(cy + r_probe * sin_t[ti]).astype(int)
+            inb = (xs >= 0) & (xs < bw) & (ys >= 0) & (ys < bh)
+            valid = np.zeros_like(inb)
+            valid[inb] = roi_mask[ys[inb], xs[inb]]
+            if np.any(valid):
+                r_max_arr[ti] = max(6.0, float(r_probe[np.where(valid)[0][-1]]))
+            else:
+                r_max_arr[ti] = 6.0
+
+        E_pol = np.zeros((n_theta, n_r), dtype=np.float32)
+        for ti in range(n_theta):
+            rs = u_grid * r_max_arr[ti]
+            xs = np.clip(cx + rs * cos_t[ti], 0.0, bw - 1.001)
+            ys = np.clip(cy + rs * sin_t[ti], 0.0, bh - 1.001)
+            E_pol[ti] = ndimage.map_coordinates(E_field, [ys, xs], order=1)
+
+        dE_du = np.maximum(0.0, np.gradient(E_pol, axis=1))
+        dE_du[:, -4:] = 0.0  # Guard against outer kernel-background border edge
+        gs_scale = float(np.percentile(dE_du[:, :-4], 95)) + 1e-4
+        grad_norm = np.clip(dE_du / gs_scale, 0.0, 2.0)
+
+        reg_cost = np.cumsum((E_pol - eff_alpha) * r_weight, axis=1) / r_w_sum * 4.0
+        node_cost = reg_cost - w_grad * grad_norm
+
+        # Two-lap circular DP to enforce smooth periodic closure
+        cost_2 = np.vstack([node_cost, node_cost])
+        T2 = cost_2.shape[0]
+        dp = np.zeros_like(cost_2)
+        ptr = np.zeros((T2, n_r), dtype=np.int32)
+        dp[0] = cost_2[0]
+        for t in range(1, T2):
+            trans = dp[t - 1][:, None] + smooth_cost
+            best_prev = np.argmin(trans, axis=0)
+            dp[t] = cost_2[t] + trans[best_prev, idx_r]
+            ptr[t] = best_prev
+        path = np.zeros(T2, dtype=np.int32)
+        path[-1] = int(np.argmin(dp[-1]))
+        for t in range(T2 - 2, -1, -1):
+            path[t] = ptr[t + 1, path[t + 1]]
+        r_idx = path[n_theta:]
+
+        rs_opt = u_grid[r_idx] * r_max_arr
+        pts = np.column_stack([cx + rs_opt * cos_t, cy + rs_opt * sin_t])
+        sm_pts = _smooth_closed_contour_fourier(pts, n_harmonics=5, n_out=64)
+        sm_mask = np.zeros((bh, bw), dtype=np.uint8)
+        cv2.fillPoly(sm_mask, [np.round(sm_pts).astype(np.int32)], 255)
+        sm_mask = cv2.bitwise_and(sm_mask, roi_mask_u8)
+        py, px = np.where(sm_mask > 0)
+        if len(py) > 50:
+            cy, cx = float(np.mean(py)), float(np.mean(px))
+
+    if sm_pts is None:
         return 0.0, 0.0, 0.0, 0.0, []
-    ec = max(contours, key=cv2.contourArea)
-    # Use smoothed convex hull for clean biological germ boundary
-    ehull = cv2.convexHull(ec)
-    emb_area_px = float(cv2.contourArea(ehull))
-    ekr_pct = min(60.0, (emb_area_px / kernel_area_px) * 100.0)
+    sm_cnts, _ = cv2.findContours(sm_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not sm_cnts:
+        return 0.0, 0.0, 0.0, 0.0, []
+    final_cnt = max(sm_cnts, key=cv2.contourArea)
+    emb_area_px = float(np.sum(sm_mask > 0))
+    ekr_pct = min(65.0, (emb_area_px / max(kernel_area_px, 1.0)) * 100.0)
 
-    if len(ehull) >= 5:
-        (_, _), (ax1, ax2), _ = cv2.fitEllipse(ehull)
+    if len(final_cnt) >= 5:
+        (_, _), (ax1, ax2), _ = cv2.fitEllipse(final_cnt)
         emb_len_mm = max(ax1, ax2) / scale
         emb_wid_mm = min(ax1, ax2) / scale
     else:
-        _, _, ew, eh = cv2.boundingRect(ehull)
+        _, _, ew, eh = cv2.boundingRect(final_cnt)
         emb_len_mm = max(ew, eh) / scale
         emb_wid_mm = min(ew, eh) / scale
 
     emb_area_mm2 = emb_area_px / (scale * scale)
-    # Translate contour back to full-image coordinates
-    pts_global = (ehull.reshape(-1, 2) + np.array([[bx, by]])).tolist()
+    pts_global = (np.round(sm_pts).astype(int) + np.array([[bx, by]])).tolist()
     return emb_area_mm2, emb_len_mm, emb_wid_mm, ekr_pct, pts_global
-
 
 def extract_kernel_records(
     image_bgr: np.ndarray,
@@ -599,6 +690,18 @@ def extract_kernel_records(
     centroids.sort(key=lambda item: (int(item[2] // 80), item[1]))
 
     scale = max(px_per_mm, 1e-6)
+    _tray_lp75 = []
+    for _lid, _, _ in centroids:
+        _ys, _xs = np.where(label_map == _lid)
+        if len(_ys) < 400:
+            continue
+        _sub = cv2.GaussianBlur(
+            image_bgr[int(_ys.min()):int(_ys.max())+1, int(_xs.min()):int(_xs.max())+1], (5, 5), 0
+        ).astype(np.float32)
+        _gray = 0.299 * _sub[:, :, 2] + 0.587 * _sub[:, :, 1] + 0.114 * _sub[:, :, 0]
+        _m = label_map[int(_ys.min()):int(_ys.max())+1, int(_xs.min()):int(_xs.max())+1] == _lid
+        _tray_lp75.append(float(np.percentile(_gray[_m], 75)))
+    tray_L_ref = float(np.median(_tray_lp75)) if _tray_lp75 else 204.71
 
     for seq_idx, (lid, cx, cy) in enumerate(centroids, start=1):
         inst_mask = (label_map == lid).astype(np.uint8) * 255
@@ -635,14 +738,12 @@ def extract_kernel_records(
         equiv_diam_mm = math.sqrt((4.0 * area_mm2) / math.pi) if area_mm2 > 0 else 0.0
         major_mm, minor_mm = major_px / scale, minor_px / scale
 
-        # 0.0.1 Maize asymmetric shape traits
+        # v0.0.1 Maize asymmetric shape traits
         crown_w_mm, tip_w_mm, taper_ratio, dent_idx_pct = _compute_maize_asymmetry_traits(contour, p1, p2, scale)
 
-        # 0.0.1 Embryo sub-structure segmentation
+        # v0.0.1 Embryo sub-structure segmentation
         if config.enable_embryo_segmentation:
-            emb_area, emb_len, emb_wid, ekr_pct, emb_pts = _segment_embryo_substructure(
-                image_bgr, inst_mask, (bx, by, bw, bh), scale
-            )
+            emb_area, emb_len, emb_wid, ekr_pct, emb_pts = _segment_embryo_substructure(image_bgr, inst_mask, (bx, by, bw, bh), scale, tray_L_ref=tray_L_ref)
         else:
             emb_area, emb_len, emb_wid, ekr_pct, emb_pts = 0.0, 0.0, 0.0, 0.0, []
         endo_area = max(0.0, area_mm2 - emb_area)
@@ -791,7 +892,7 @@ def summarize_kernels(kernels: List[KernelRecord], valid_only: bool = True) -> p
 
 
 def render_qc_overlays(image_bgr: np.ndarray, result: SampleAnalysisResult, out_dir: str | Path) -> Dict[str, str]:
-    """Save 0.0.1 QC overlays including the new Embryo vs. Endosperm EKR visualization."""
+    """Save v0.0.1 QC overlays including the new Embryo vs. Endosperm EKR visualization."""
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
     stem = Path(result.image_path).stem
@@ -799,7 +900,7 @@ def render_qc_overlays(image_bgr: np.ndarray, result: SampleAnalysisResult, out_
     p_mask = str(out_path / f"{stem}_01_mask.png")
     cv2.imwrite(p_mask, result.mask_binary)
 
-    # 2. Numbered + Embryo EKR Overlay (0.0.1 Flagship Visual)
+    # 2. Numbered + Embryo EKR Overlay (v0.0.1 Flagship Visual)
     img_emb = image_bgr.copy()
     overlay_fill = image_bgr.copy()
     for k in result.kernels:
@@ -844,7 +945,7 @@ def render_qc_overlays(image_bgr: np.ndarray, result: SampleAnalysisResult, out_
 
 
 def render_v02_showcase_plot(result: SampleAnalysisResult, out_png: str | Path) -> str:
-    """Generate a 2x2 0.0.1 flagship trait plot (EKR%, Taper Ratio, Dent Index, EKR vs Area)."""
+    """Generate a 2x2 v0.0.1 flagship trait plot (EKR%, Taper Ratio, Dent Index, EKR vs Area)."""
     valid = [k for k in result.kernels if k.status == "valid"]
     df = pd.DataFrame([k.to_flat_dict() for k in valid]) if valid else pd.DataFrame(columns=TRAIT_COLUMNS)
 
@@ -862,7 +963,7 @@ def render_v02_showcase_plot(result: SampleAnalysisResult, out_png: str | Path) 
             ax.hist(vals, bins=min(12, max(6, len(vals) // 3)), color=color, alpha=0.82, edgecolor="#ffffff")
             mv = float(np.mean(vals))
             sv = float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
-            ax.axvline(mv, color="#0f172a", linestyle="--", linewidth=1.4, label=f"Mean = {mv:.2f} +/- {sv:.2f}")
+            ax.axvline(mv, color="#0f172a", linestyle="--", linewidth=1.4, label=f"Mean = {mv:.2f} ± {sv:.2f}")
             ax.legend(frameon=False, fontsize=8.5)
         ax.set_title(title, fontsize=10.5, fontweight="bold", color="#0f172a")
         ax.set_ylabel("Kernel Count", fontsize=9)
@@ -877,14 +978,14 @@ def render_v02_showcase_plot(result: SampleAnalysisResult, out_png: str | Path) 
         cbar = fig.colorbar(sc, ax=ax4, pad=0.02)
         cbar.set_label("EKR (%)", fontsize=8.5)
     ax4.set_title("Embryo Area vs. Kernel 2D Area", fontsize=10.5, fontweight="bold", color="#0f172a")
-    ax4.set_xlabel("Total Kernel Area (mm^2)", fontsize=9)
-    ax4.set_ylabel("Embryo Area (mm^2)", fontsize=9)
+    ax4.set_xlabel("Total Kernel Area (mm²)", fontsize=9)
+    ax4.set_ylabel("Embryo Area (mm²)", fontsize=9)
     ax4.spines["top"].set_visible(False)
     ax4.spines["right"].set_visible(False)
     ax4.grid(linestyle=":", alpha=0.4)
 
     fig.suptitle(
-        f"Maize Kernel Vision 0.0.1 - Sub-Structure & Asymmetric Shape Traits ({result.config.sample_id}, n={len(valid)})",
+        f"Maize Kernel Vision v0.0.1 — Sub-Structure & Asymmetric Shape Traits ({result.config.sample_id}, n={len(valid)})",
         fontsize=12,
         fontweight="bold",
         color="#0f172a",
@@ -1060,3 +1161,7 @@ def render_rgb_annotated_image(
     Path(out_png).parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(out_png, vis)
     return out_png
+
+
+# Backwards-compatible alias for Streamlit GUI
+render_distribution_plot = render_v02_showcase_plot

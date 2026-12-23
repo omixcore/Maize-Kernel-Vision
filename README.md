@@ -1,4 +1,4 @@
-# Maize Kernel Vision 0.0.1
+# Maize Kernel Vision (v0.0.1)
 
 An open-source, high-throughput RGB maize kernel phenotyping suite featuring **Embryo vs. Endosperm Sub-Structure Segmentation (EKR)**, **Asymmetric Shape Descriptors (Taper Ratio & Crown Dent Index)**, **Whole-Kernel & Endosperm-Only RGB/CIELAB Colorimetry**, **Two-Row Mutant Comparison (`Row-Compare`)**, a **Printable A4 ArUco + Color Dual-Calibration Board**, a **Streamlit Batch GUI**, and an automated **Digital Caliper Validation (Bland-Altman / ICC(2,1) / Lin's CCC)** module.
 
@@ -23,11 +23,11 @@ python -m maize_kernel_vision.cli \
   --output demo_output/ \
   --px-per-mm 11.5
 
-# 3. Run two-row mutant comparison (e.g., B73 vs krp5-1)
+# 3. Run two-row mutant comparison (e.g., B73 vs Mutant)
 python -m maize_kernel_vision.cli \
   --input sample_data/DSC_0768.jpg \
   --output row_compare_output/ \
-  --mode row-compare --labels B73 krp5-1 --px-per-mm 2.32
+  --mode row_compare --row-labels B73,Mutant --px-per-mm 2.32
 
 # 4. Launch the interactive Streamlit batch GUI
 streamlit run maize_kernel_vision/app.py
