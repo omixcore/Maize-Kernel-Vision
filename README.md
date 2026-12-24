@@ -2,6 +2,12 @@
 
 An open-source, high-throughput RGB maize kernel phenotyping suite featuring **Embryo vs. Endosperm Sub-Structure Segmentation (EKR)**, **Asymmetric Shape Descriptors (Taper Ratio & Crown Dent Index)**, **Whole-Kernel & Endosperm-Only RGB/CIELAB Colorimetry**, **Two-Row Mutant Comparison (`Row-Compare`)**, a **Printable A4 ArUco + Color Dual-Calibration Board**, a **Streamlit Batch GUI**, and an automated **Digital Caliper Validation (Bland-Altman / ICC(2,1) / Lin's CCC)** module.
 
+## Workflow
+
+[![Maize Kernel Vision workflow showing image calibration, segmentation and quality control, per-kernel trait measurement, validation, and export](docs/figures/Fig1.png)](docs/figures/Fig1.pdf)
+
+**Figure 1.** Maize Kernel Vision processes scattered or row-arranged kernels and measures 35 traits per kernel. [View the original PDF](docs/figures/Fig1.pdf)
+
 ## Installation
 
 ```bash
